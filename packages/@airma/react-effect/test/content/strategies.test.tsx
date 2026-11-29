@@ -1,7 +1,8 @@
-import { Strategy, useQuery } from '@airma/react-effect';
+import {Strategy, useQuery} from '@airma/react-effect';
 import { act } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react';
 import { delay, renderEffectHook } from '@test/util';
+import {useState} from "react";
 
 describe('Strategy 的基本用法', () => {
   const sessionCallback = (data: string) => {
@@ -50,14 +51,22 @@ describe('Strategy 的基本用法', () => {
     test('Strategy.once 限制当前会话只能成功执行一次', async () => {
       const testFn = jest.fn(sessionCallback);
       const { result } = renderEffectHook(() => {
+        const [by,setOnceBy]=useState(0);
         const [sessionState, trigger] = useQuery(testFn, { variables: ['test'], strategy: Strategy.once() });
-        return { sessionState, trigger };
+        return { sessionState, trigger,setOnceBy };
       });
       act(() => {
         result.current.trigger();
         result.current.trigger();
       });
       await waitFor(() => result.current.sessionState.loaded);
+      act(() => {
+        result.current.setOnceBy((by)=>by+1);
+      });
+      act(() => {
+        result.current.trigger();
+        result.current.trigger();
+      });
       expect(testFn).toBeCalledTimes(1);
     });
 
@@ -87,6 +96,28 @@ describe('Strategy 的基本用法', () => {
       await delay(200);
       expect(testFn).toBeCalledTimes(3);
     });
+
+    test('通过设置 Strategy.once 的 opts.by 可以让一次性策略基于设置值，设置值的改变可重置一次性限制',async ()=>{
+      const testFn = jest.fn(sessionCallback);
+      const { result } = renderEffectHook(() => {
+        const [by,setOnceBy]=useState(0);
+        const [sessionState, trigger] = useQuery(testFn, { variables: ['test'], strategy: Strategy.once({by}) });
+        return { sessionState, trigger,setOnceBy };
+      });
+      act(() => {
+        result.current.trigger();
+        result.current.trigger();
+      });
+      await waitFor(() => result.current.sessionState.loaded);
+      act(() => {
+        result.current.setOnceBy((by)=>by+1);
+      });
+      act(() => {
+        result.current.trigger();
+        result.current.trigger();
+      });
+      expect(testFn).toBeCalledTimes(2);
+    })
   });
 
   describe('Strategy.memo 的基本用法', () => {
@@ -450,6 +481,51 @@ describe('Strategy 的基本用法', () => {
         result.current.execute('data');
       });
       await waitFor(() => result.current.sessionState.round === 2);
+      act(() => {
+        result.current.execute('test');
+      });
+      await waitFor(() => result.current.sessionState.round === 3);
+      expect(testFn).toBeCalledTimes(2);
+    });
+  });
+
+  describe('Strategy.throttle 的基本用法，该策略将在版本18.7.*时废弃，可用 Strategy.cache 替代', () => {
+    test('Strategy.throttle 可节省会话执行次数，若会话参数未发生变化，则跳过会话执行，直接返回上次结果', async () => {
+      const testFn = jest.fn(sessionCallback);
+      const { result } = renderEffectHook(() => {
+        const [sessionState, , execute] = useQuery(testFn, {
+          variables: ['test'],
+          strategy: Strategy.throttle()
+        });
+        return { sessionState, execute };
+      });
+      await waitFor(() => result.current.sessionState.round === 1);
+      act(() => {
+        result.current.execute('test');
+      });
+      await waitFor(() => result.current.sessionState.round === 2);
+      act(() => {
+        result.current.execute('data');
+      });
+      await waitFor(() => result.current.sessionState.round === 3);
+      expect(testFn).toBeCalledTimes(2);
+    });
+
+    test('Strategy.throttle 可节省会话执行次数，若会话参数发生变化，或会话执行间隔时间超过设置值，则重新执行会话', async () => {
+      const testFn = jest.fn(sessionCallback);
+      const { result } = renderEffectHook(() => {
+        const [sessionState, , execute] = useQuery(testFn, {
+          variables: ['test'],
+          strategy: Strategy.throttle({duration:200})
+        });
+        return { sessionState, execute };
+      });
+      await waitFor(() => result.current.sessionState.round === 1);
+      act(() => {
+        result.current.execute('test');
+      });
+      await waitFor(() => result.current.sessionState.round === 2);
+      await delay(220);
       act(() => {
         result.current.execute('test');
       });

@@ -181,6 +181,7 @@ export interface StrategyType<T = any> {
     };
   }): Promise<SessionState<T>>;
   effect?: StrategyEffect<T>;
+  identify?: any;
 }
 
 export type StrategyEffectDestroy<T = any> = [

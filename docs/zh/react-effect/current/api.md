@@ -212,7 +212,7 @@ const Strategy: {
     capacity?: number;
   }) => StrategyType;
   debounce: (op: { duration: number; lead?: boolean } | number) => StrategyType;
-  once: () => StrategyType;
+  once: (op?: { by?: any }) => StrategyType;
   failure: (
     process: (e: unknown) => any,
     option?: { withAbandoned?: boolean }
@@ -239,6 +239,8 @@ const Strategy: {
   };
 };
 ```
+
+调用 `Strategy` 中的工厂函数会得到一个 `StrategyType`。该函数的可选字段 **identify** 指向创建它的工厂，例如 `Strategy.debounce(1000).identify === Strategy.debounce`。在测试环境中，如不关心效果型策略，可按 `identify` 将相关策略设置为 `null`，详见[引导](guides?id=identify)。
 
 ### Strategy.atomic
 
@@ -278,6 +280,10 @@ SWR 缓存策略。该策略可以为每次异步操作生成缓存键，并通�
 ### Strategy.once
 
 一次性执行策略。使用该策略的会话只能被成功执行一次，如执行失败可再次重复执行。
+
+#### 参数
+
+* **op.by** - 可选。以 `by` 为基础，只能成功执行一次；若基础变更，则重新获得一次执行机会。
 
 ### Strategy.failure
 
