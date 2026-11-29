@@ -522,7 +522,9 @@ export declare const Strategy: {
   throttle: <T = any, V extends any[] = any[]>(
     op?: { duration: number } | number
   ) => StrategyType<T, V>;
-  once: <T = any, V extends any[] = any[]>() => StrategyType<T, V>;
+  once: <T = any, V extends any[] = any[]>(op?: {
+    by?: any;
+  }) => StrategyType<T, V>;
   failure: <T = any, V extends any[] = any[]>(
     process: (
       e: unknown,

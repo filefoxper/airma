@@ -119,24 +119,31 @@ function debounce(
   };
 }
 
-function once(): StrategyType {
+function once(opts?: { by?: any }): StrategyType {
   return function oc(runtime: {
     getSessionState: () => SessionState;
     abandon: (data?: SessionState) => SessionState;
     runner: () => Promise<SessionState>;
-    localCache: { current?: Promise<SessionState> };
+    localCache: {
+      current?: { result: Promise<SessionState>; by?: any };
+    };
   }) {
+    const { by } = opts ?? {};
     const { runner, localCache: store, abandon } = runtime;
-    if (store.current) {
-      return store.current.then(d => abandon(d));
+    if (store.current && store.current.by !== by) {
+      store.current = undefined;
     }
-    store.current = runner().then(d => {
+    if (store.current) {
+      return store.current.result.then(d => abandon(d));
+    }
+    const result = runner().then(d => {
       if (d.isError) {
         store.current = undefined;
       }
       return d;
     });
-    return store.current;
+    store.current = { result, by };
+    return result;
   };
 }
 
