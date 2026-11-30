@@ -219,7 +219,7 @@ function useResponse(
 - `Strategy.cache({key?, staleTime?, capacity?, static?})` — SWR 缓存策略
 - `Strategy.memo(equalFn?)` — 会话数据缓存策略，结果等价时复用旧数据以提升渲染性能
 - `Strategy.validate(process)` — 校验策略，校验失败则跳过执行。process 接收 `(variables, sessionState)`，返回 boolean 或 Promise<boolean>
-- `Strategy.once()` — 一次性执行策略，成功执行一次后，后续触发均不再执行（执行过程中也会阻止重复触发）
+- `Strategy.once({by?}?)` — 一次性执行策略，成功执行一次后，后续触发均不再执行（执行过程中也会阻止重复触发）。以 `by` 为基础，只能成功执行一次；若基础变更，则重新获得一次执行机会
 - `Strategy.atomic({throttle?, stopWhenError?})` — 原子策略，一次只执行一个异步操作，其他排队等待
 - `Strategy.reduce(process)` — 数据累积策略，适合滚动翻页等场景
 - `Strategy.success(process, {withAbandoned?})` — 成功回调（在 promise resolve 时立即执行，不受组件卸载影响）

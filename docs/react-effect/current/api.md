@@ -200,7 +200,7 @@ const Strategy: {
     capacity?: number;
   }) => StrategyType;
   debounce: (op: { duration: number; lead?: boolean } | number) => StrategyType;
-  once: () => StrategyType;
+  once: (op?: { by?: any }) => StrategyType;
   failure: (
     process: (e: unknown) => any,
     option?: { withAbandoned?: boolean }
@@ -264,6 +264,10 @@ It makes execution run with debounce feature.
 ### Strategy.once
 
 It makes session can only be executed successfully once.
+
+#### Parameters
+
+* **op.by** - It is optional. On the basis of `by`, the session can succeed only once. When this basis changes, it gets one more chance to execute.
 
 ### Strategy.failure
 

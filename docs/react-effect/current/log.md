@@ -230,3 +230,7 @@
 # v18.6.8
 
 * fix the problem about sometimes, `useResponse.useSuccess` not response the initial request.
+
+# v18.6.9
+
+* adjust `Strategy.once` to accept an optional `by`. On the basis of `by`, the session can succeed only once. When this basis changes, it gets one more chance to execute.
