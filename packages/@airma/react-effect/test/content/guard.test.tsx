@@ -4,7 +4,7 @@ import {waitFor} from "@testing-library/react";
 import {act} from "@testing-library/react-hooks";
 
 describe('useSession 保障',()=>{
-    const sessionCallback = (data: string) => {
+    const sessionCallback = (data: string='blank') => {
         return Promise.resolve(`session:${data}`);
     };
 
@@ -50,3 +50,40 @@ describe('useSession 保障',()=>{
         expect(successFn).not.toBeCalled();
     });
 });
+
+describe('无参会话保障',()=>{
+
+  const source = console.error;
+
+  const sessionCallback = (data: string = 'blank') => {
+    return Promise.resolve(`session:${data}`);
+  };
+
+  test('无设置参数的 useQuery 并人工触发，应以无参形式执行', async () => {
+    console.error = jest.fn();
+    const { result } = renderEffectHook(() => {
+      const [sessionState,trigger] = useQuery(sessionCallback);
+      return { sessionState,trigger };
+    });
+    act(()=>{
+      result.current.trigger();
+    })
+    await waitFor(() => result.current.sessionState.loaded);
+    expect(result.current.sessionState.data).toBe('session:blank');
+    console.error = source;
+  });
+
+  test('无设置参数的 useQuery 并人工触发，应爆异常', async () => {
+    console.error = jest.fn();
+    const { result } = renderEffectHook(() => {
+      const [sessionState, trigger] = useQuery(sessionCallback);
+      return { sessionState, trigger };
+    });
+    act(() => {
+      result.current.trigger();
+    });
+    await waitFor(() => result.current.sessionState.loaded);
+    expect(console.error).toBeCalled();
+    console.error = source;
+  });
+})

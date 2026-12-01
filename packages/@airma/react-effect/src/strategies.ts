@@ -1,3 +1,4 @@
+import type { FailureProcess, FailureProcessUnit } from './type';
 import type {
   SessionState,
   SessionTask,
@@ -245,51 +246,13 @@ function reduce<T>(
   };
 }
 
-function error(
-  process: (e: unknown, sessionData: SessionState) => any,
-  option?: { withAbandoned?: boolean }
-): StrategyType {
-  const { withAbandoned } = option || {};
-  return function er(value) {
-    const { runner, executeContext: runtimeCache, localCache: store } = value;
-    const hasHigherErrorProcessor = runtimeCache.get(error);
-    runtimeCache.set(error, true);
-    store.current = process;
-    return runner().then(d => {
-      const currentProcess = store.current;
-      if (
-        d.isError &&
-        !hasHigherErrorProcessor &&
-        currentProcess &&
-        (!d.abandon || withAbandoned)
-      ) {
-        currentProcess(d.error, d);
-      }
-      return d;
-    });
-  };
-}
-
-type FailureProcess = (e: unknown, sessionData: SessionState) => any;
-
-type FailureProcessUnit = {
-  process: FailureProcess;
-  type: 'response.process' | 'process';
-  option?: { withAbandoned?: boolean };
-};
-
 function failure(
   process: (e: unknown, sessionData: SessionState) => any,
   option?: { withAbandoned?: boolean }
 ): StrategyType {
   const unit: FailureProcessUnit = { process, option, type: 'process' };
   const next: StrategyType = function next(value) {
-    const {
-      runner,
-      executeContext: runtimeCache,
-      getSessionWork,
-      config
-    } = value;
+    const { runner, executeContext: runtimeCache, getSessionWork } = value;
     const failureProcessUnits = (runtimeCache.get(failure) ||
       []) as FailureProcessUnit[];
     const processUnits = [unit, ...failureProcessUnits];

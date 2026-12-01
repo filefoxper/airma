@@ -1,4 +1,4 @@
-import { Strategy, useIsFetching, useMutation, useQuery } from '@airma/react-effect';
+import { createSessionStore, Strategy, useIsFetching, useMutation, useQuery, useSession } from '@airma/react-effect';
 import { waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { act } from '@testing-library/react-hooks';
@@ -407,5 +407,97 @@ describe('useIsFetching 的基本用法', () => {
     });
     await delay(200);
     expect([result.current.mutateSessionState.isFetching, result.current.isFetching]).toEqual([false, true]);
+  });
+});
+
+describe('payload 的基本用法',()=>{
+  const queryCallback = (data: string) => {
+    return Promise.resolve(`query:${data}`);
+  };
+
+  test('会话执行时可带上 payload 数据，用于标记每次执行的特殊性', async () => {
+    const { result } = renderEffectHook(() => {
+      const [sessionState] = useQuery(queryCallback, {variables:['test'],payload:'byDeps'});
+      return { sessionState };
+    });
+    await waitFor(() =>
+      expect(result.current.sessionState.payload).toBe('byDeps')
+    );
+  });
+
+  test('通过 trigger.payload 可在手工触发前修改 payload 数据', async () => {
+    const { result } = renderEffectHook(() => {
+      const [sessionState, trigger] = useQuery(queryCallback, {
+        variables: ['test'],
+        payload: 'byDeps'
+      });
+      return { sessionState, trigger };
+    });
+    await waitFor(() => result.current.sessionState.payload === 'byDeps');
+    act(()=>{
+      const payloadTrigger = result.current.trigger.payload('trigger');
+      payloadTrigger();
+    });
+    await waitFor(() =>
+      expect(result.current.sessionState.payload).toBe('trigger')
+    );
+  });
+
+  test('通过 execute.payload 可在手工执行前修改 payload 数据', async () => {
+    const { result } = renderEffectHook(() => {
+      const [sessionState,, execute] = useQuery(queryCallback, {
+        variables: ['test'],
+        payload: 'byDeps'
+      });
+      return { sessionState, execute };
+    });
+    await waitFor(() => result.current.sessionState.payload === 'byDeps');
+    act(() => {
+      const payloadExecute = result.current.execute.payload('execute');
+      payloadExecute('data');
+    });
+    await waitFor(() =>
+      expect(result.current.sessionState.payload).toBe('execute')
+    );
+  });
+
+  test('useSession 也可以通过 trigger.payload 在手工触发前修改 payload 数据', async () => {
+    const store = createSessionStore(queryCallback);
+    const { result } = renderEffectHook(() => {
+      const [sessionState] = useQuery(store, {
+        variables: ['test'],
+        payload: 'byDeps'
+      });
+      const [,trigger] = useSession(store);
+      return { sessionState, trigger };
+    });
+    await waitFor(() => result.current.sessionState.payload === 'byDeps');
+    act(() => {
+      const payloadTrigger = result.current.trigger.payload('trigger');
+      payloadTrigger();
+    });
+    await waitFor(() =>
+      expect(result.current.sessionState.payload).toBe('trigger')
+    );
+  });
+
+  test('useSession 也可以通过 execute.payload 在手工执行前修改 payload 数据', async () => {
+    const store = createSessionStore(queryCallback);
+    const { result } = renderEffectHook(() => {
+      const [sessionState] = useQuery(store, {
+        variables: ['test'],
+        payload: 'byDeps'
+      });
+      const [, , execute] = useSession(store);
+      return { sessionState, execute };
+    });
+    await waitFor(() => result.current.sessionState.payload === 'byDeps');
+    act(() => {
+      const payloadExecute = result.current.execute.payload('execute');
+      payloadExecute('data');
+    });
+    await waitFor(() =>
+      expect(result.current.sessionState.payload).toBe('execute')
+    );
   });
 });

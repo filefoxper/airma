@@ -1,4 +1,4 @@
-import {Strategy, useMutation, useQuery} from '@airma/react-effect';
+import {Strategy, useQuery} from '@airma/react-effect';
 import { act } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react';
 import { delay, renderEffectHook } from '@test/util';
@@ -481,6 +481,51 @@ describe('Strategy 的基本用法', () => {
         result.current.execute('data');
       });
       await waitFor(() => result.current.sessionState.round === 2);
+      act(() => {
+        result.current.execute('test');
+      });
+      await waitFor(() => result.current.sessionState.round === 3);
+      expect(testFn).toBeCalledTimes(2);
+    });
+  });
+
+  describe('Strategy.throttle 的基本用法，该策略将在版本18.7.*时废弃，可用 Strategy.cache 替代', () => {
+    test('Strategy.throttle 可节省会话执行次数，若会话参数未发生变化，则跳过会话执行，直接返回上次结果', async () => {
+      const testFn = jest.fn(sessionCallback);
+      const { result } = renderEffectHook(() => {
+        const [sessionState, , execute] = useQuery(testFn, {
+          variables: ['test'],
+          strategy: Strategy.throttle()
+        });
+        return { sessionState, execute };
+      });
+      await waitFor(() => result.current.sessionState.round === 1);
+      act(() => {
+        result.current.execute('test');
+      });
+      await waitFor(() => result.current.sessionState.round === 2);
+      act(() => {
+        result.current.execute('data');
+      });
+      await waitFor(() => result.current.sessionState.round === 3);
+      expect(testFn).toBeCalledTimes(2);
+    });
+
+    test('Strategy.throttle 可节省会话执行次数，若会话参数发生变化，或会话执行间隔时间超过设置值，则重新执行会话', async () => {
+      const testFn = jest.fn(sessionCallback);
+      const { result } = renderEffectHook(() => {
+        const [sessionState, , execute] = useQuery(testFn, {
+          variables: ['test'],
+          strategy: Strategy.throttle({duration:200})
+        });
+        return { sessionState, execute };
+      });
+      await waitFor(() => result.current.sessionState.round === 1);
+      act(() => {
+        result.current.execute('test');
+      });
+      await waitFor(() => result.current.sessionState.round === 2);
+      await delay(220);
       act(() => {
         result.current.execute('test');
       });
