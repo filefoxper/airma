@@ -1,7 +1,7 @@
-import { Strategy, useMutation, useQuery } from '@airma/react-effect';
+import { ConfigProvider, GlobalConfig, Strategy, useMutation, useQuery } from '@airma/react-effect';
 import { waitFor } from '@testing-library/react';
-import { act } from '@testing-library/react-hooks';
-import { useEffect, useState } from 'react';
+import { act, renderHook } from '@testing-library/react-hooks';
+import React, { FC, type ReactNode, useEffect, useState } from 'react';
 import { delay, renderEffectHook } from '@test/util';
 
 describe('会话配置用法', () => {
@@ -234,5 +234,97 @@ describe('会话配置用法', () => {
       await waitFor(() => expect(result.current.sessionState.round).toBe(2));
       expect(mockSuccessFn).not.toBeCalled();
     });
+  });
+});
+
+describe('全局策略配置用法',()=>{
+  test('全局异常兜底策略应该加在全局策略最顶端', async () => {
+    const errorProcess = jest.fn();
+    const globalConfig: GlobalConfig = {
+      test: { act },
+      strategy(list) {
+        return [Strategy.failure(errorProcess), ...list];
+      }
+    };
+    const wrapper = (props: { children?: ReactNode }) => {
+      const { children } = props;
+      return (
+        <ConfigProvider value={globalConfig}>
+          {children}
+        </ConfigProvider>
+      );
+    };
+    const { result } = renderHook(()=>{
+      const [sessionState] = useQuery(() => Promise.reject('error'), []);
+      return { sessionState };
+    }, { wrapper });
+    await waitFor(() => result.current.sessionState.round === 1);
+    expect(errorProcess).toBeCalled();
+  });
+
+  test('全局策略只是策略组合，不应影响其他策略执行', async () => {
+    const errorProcess = jest.fn();
+    const globalConfig: GlobalConfig = {
+      test: { act },
+      strategy(list) {
+        return [Strategy.failure(errorProcess), ...list];
+      }
+    };
+    const wrapper = (props: { children?: ReactNode }) => {
+      const { children } = props;
+      return <ConfigProvider value={globalConfig}>{children}</ConfigProvider>;
+    };
+    const { result } = renderHook(
+      () => {
+        const [count, setCount] = useState(0);
+        const [sessionState] = useQuery((c:number) => c<1?Promise.reject('error'):Promise.resolve(c), {
+          variables:[count],
+          strategy: Strategy.validate(([c])=>c<1)
+        });
+        const increase = ()=>{
+          setCount((c)=>c + 1);
+        }
+        return { sessionState, increase };
+      },
+      { wrapper }
+    );
+    await waitFor(() => result.current.sessionState.round === 1);
+    act(()=>{
+      result.current.increase();
+    });
+    await delay(100);
+    expect(errorProcess).toBeCalledTimes(1);
+  });
+
+  test('在测试环境中，如不关心效果型策略，可通过策略的 identify 将相关策略设置为 null', async () => {
+    const errorProcess = jest.fn();
+    const globalConfig: GlobalConfig = {
+      test: { act },
+      strategy(list) {
+        return [Strategy.failure(errorProcess), ...list].map((sc)=>{
+          if(sc?.identify===Strategy.debounce){
+            return null
+          }
+          return sc;
+        });
+      }
+    };
+    const wrapper = (props: { children?: ReactNode }) => {
+      const { children } = props;
+      return <ConfigProvider value={globalConfig}>{children}</ConfigProvider>;
+    };
+    const { result } = renderHook(
+      () => {
+        const [sessionState] = useQuery(() => Promise.reject('error'), {
+          variables:[],
+          strategy:Strategy.debounce(1000)
+        });
+        return { sessionState };
+      },
+      { wrapper }
+    );
+    await delay(100);
+    expect(result.current.sessionState.round).toBe(1);
+    expect(errorProcess).toBeCalled();
   });
 });

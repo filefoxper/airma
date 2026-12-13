@@ -219,7 +219,7 @@ Strategy list:
 - `Strategy.cache({key?, staleTime?, capacity?, static?})` — SWR cache strategy
 - `Strategy.memo(equalFn?)` — Data memoization strategy; reuses old data when results are equivalent to improve render performance
 - `Strategy.validate(process)` — Validation strategy; skips execution if validation fails. process receives `(variables, sessionState)`, returns boolean or Promise<boolean>
-- `Strategy.once()` — One-time execution strategy; once successfully executed, all subsequent triggers are blocked (also blocks re-triggering while executing)
+- `Strategy.once({by?}?)` — One-time execution strategy; once successfully executed, all subsequent triggers are blocked (also blocks re-triggering while executing). On the basis of `by`, it can succeed only once. When this basis changes, it gets one more chance to execute
 - `Strategy.atomic({throttle?, stopWhenError?})` — Atomic strategy; runs one async operation at a time, queues others
 - `Strategy.reduce(process)` — Data accumulation strategy; useful for infinite scroll / pagination
 - `Strategy.success(process, {withAbandoned?})` — Success callback (runs immediately on promise resolve, unaffected by component unmount)

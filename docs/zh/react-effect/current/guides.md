@@ -829,6 +829,58 @@ const [
 
 **注意**，在策略链中，每个策略的位置在会话创建时就固定好了。动态排序，删除，更改，切换策略都是不被允许的，否则可能出现策略缓存异常问题。每个策略只能与 null 或 undefined 进行动态切换。
 
+### identify
+
+`StrategyType` 增加了可选字段 **identify**。内置策略工厂返回的策略实例会把 `identify` 设为创建它的工厂函数，因此可以识别策略种类，而不必关心调用时传入的参数：
+
+```ts
+const strategy = Strategy.debounce(1000);
+
+strategy.identify === Strategy.debounce; // true
+```
+
+`Strategy.response.success`、`Strategy.response.failure` 也各自指向自己的工厂函数。自定义策略如果希望被同样识别，可以在返回的策略函数上设置 `identify`。
+
+在测试环境中，如不关心效果型策略，可通过策略的 `identify` 将相关策略设置为 `null`。效果型策略会改变会话何时执行、如何执行。防抖就是典型的一种：它会把执行推迟一段时间。测试如果只关心失败处理是否生效，就不需要等待这段延迟。
+
+全局 `strategy` 组合函数收到的是当前会话正在使用的策略链。按 `identify` 匹配后把对应项换成 `null`，该策略会被跳过，其余策略仍留在原来的位置上。
+
+```ts
+import {ConfigProvider, Strategy} from '@airma/react-effect';
+import type {GlobalConfig} from '@airma/react-effect';
+
+const errorProcess = (e: unknown) => {
+    message.error(String(e));
+};
+
+const globalConfig: GlobalConfig = {
+    strategy(list) {
+        return [Strategy.failure(errorProcess), ...list].map((sc) => {
+            if (sc?.identify === Strategy.debounce) {
+                return null;
+            }
+            return sc;
+        });
+    }
+};
+
+const Child = () => {
+    // 业务代码仍然使用防抖。
+    // 在上面的全局配置中，防抖被换成 null，请求会立刻执行，失败策略也会被调用。
+    useQuery(() => Promise.reject('error'), {
+        variables: [],
+        strategy: Strategy.debounce(1000)
+    });
+    return ......;
+};
+
+<ConfigProvider value={globalConfig}>
+    <Child />
+</ConfigProvider>
+```
+
+用 `map` 把策略换成 `null`，策略链长度和位置都不变。不要把这些策略从数组中删掉。
+
 如何自定义策略？
 
 ```ts

@@ -104,6 +104,7 @@ export declare interface StrategyType<T = any, V extends any[] = any[]> {
         ) => void | (() => void),
         (state: SessionState<T, V>, prevState: SessionState<T, V>) => boolean
       ];
+  identify?: any;
 }
 
 declare type PromiseCallback<T> = (...params: any[]) => Promise<T>;
@@ -122,23 +123,27 @@ export declare type SessionStore<E extends PromiseCallback<any>> = Store<
   sessionPayload: [E, { sessionType?: SessionType }];
 };
 
-export declare interface QuerySessionKey<E extends PromiseCallback<any>>
-  extends SessionKey<E> {
+export declare interface QuerySessionKey<
+  E extends PromiseCallback<any>
+> extends SessionKey<E> {
   sessionPayload: [E, { sessionType?: 'query' }];
 }
 
-export declare interface MutationSessionKey<E extends PromiseCallback<any>>
-  extends SessionKey<E> {
+export declare interface MutationSessionKey<
+  E extends PromiseCallback<any>
+> extends SessionKey<E> {
   sessionPayload: [E, { sessionType?: 'mutation' }];
 }
 
-export declare interface QuerySessionStore<E extends PromiseCallback<any>>
-  extends SessionStore<E> {
+export declare interface QuerySessionStore<
+  E extends PromiseCallback<any>
+> extends SessionStore<E> {
   sessionPayload: [E, { sessionType?: 'query' }];
 }
 
-export declare interface MutationSessionStore<E extends PromiseCallback<any>>
-  extends SessionStore<E> {
+export declare interface MutationSessionStore<
+  E extends PromiseCallback<any>
+> extends SessionStore<E> {
   sessionPayload: [E, { sessionType?: 'mutation' }];
 }
 
@@ -202,8 +207,9 @@ declare type DefaultMutationConfig<
       }
   );
 
-declare interface SessionCreation<E extends PromiseCallback<any>>
-  extends StoreIndex<(state: SessionState) => SessionInstance, undefined> {
+declare interface SessionCreation<
+  E extends PromiseCallback<any>
+> extends StoreIndex<(state: SessionState) => SessionInstance, undefined> {
   key: SessionKey<E>;
 }
 
@@ -522,7 +528,9 @@ export declare const Strategy: {
   throttle: <T = any, V extends any[] = any[]>(
     op?: { duration: number } | number
   ) => StrategyType<T, V>;
-  once: <T = any, V extends any[] = any[]>() => StrategyType<T, V>;
+  once: <T = any, V extends any[] = any[]>(op?: {
+    by?: any;
+  }) => StrategyType<T, V>;
   failure: <T = any, V extends any[] = any[]>(
     process: (
       e: unknown,
@@ -543,6 +551,10 @@ export declare const Strategy: {
   memo: <T = any, V extends any[] = any[]>(
     equalFn?: (source: T | undefined, target: T) => boolean
   ) => StrategyType<T, V>;
+  /**
+   * @deprecated
+   * @param call
+   */
   reduce: <T = any, V extends any[] = any[]>(
     call: (
       previous: T | undefined,
@@ -594,8 +606,10 @@ export declare function provide(
 
 /** new api * */
 
-declare interface DefaultDataQueryConfig<T, C extends PromiseCallback<T>>
-  extends QueryConfig<T, C> {
+declare interface DefaultDataQueryConfig<
+  T,
+  C extends PromiseCallback<T>
+> extends QueryConfig<T, C> {
   defaultData: T;
 }
 
@@ -631,35 +645,41 @@ declare type UseSessionShort<D extends PromiseCallback<any>> =
 declare type UseLoadedSessionShort<D extends PromiseCallback<any>> =
   () => LoadedSessionResult<D>;
 
-declare interface SessionKeyApi<D extends PromiseCallback<any>>
-  extends SessionCreation<D> {
+declare interface SessionKeyApi<
+  D extends PromiseCallback<any>
+> extends SessionCreation<D> {
   useSession: UseSessionShort<D>;
   useLoadedSession: UseLoadedSessionShort<D>;
 }
 
-declare interface SessionStoreApi<D extends PromiseCallback<any>>
-  extends SessionCreation<D> {
+declare interface SessionStoreApi<
+  D extends PromiseCallback<any>
+> extends SessionCreation<D> {
   useSession: UseSessionShort<D>;
   useLoadedSession: UseLoadedSessionShort<D>;
 }
 
-declare interface QueryKeyApi<D extends PromiseCallback<any>>
-  extends SessionKeyApi<D> {
+declare interface QueryKeyApi<
+  D extends PromiseCallback<any>
+> extends SessionKeyApi<D> {
   useQuery: UseQueryShort<D>;
 }
 
-declare interface QueryStoreApi<D extends PromiseCallback<any>>
-  extends SessionStoreApi<D> {
+declare interface QueryStoreApi<
+  D extends PromiseCallback<any>
+> extends SessionStoreApi<D> {
   useQuery: UseQueryShort<D>;
 }
 
-declare interface MutationKeyApi<D extends PromiseCallback<any>>
-  extends SessionKeyApi<D> {
+declare interface MutationKeyApi<
+  D extends PromiseCallback<any>
+> extends SessionKeyApi<D> {
   useMutation: UseMutationShort<D>;
 }
 
-declare interface MutationStoreApi<D extends PromiseCallback<any>>
-  extends SessionStoreApi<D> {
+declare interface MutationStoreApi<
+  D extends PromiseCallback<any>
+> extends SessionStoreApi<D> {
   useMutation: UseMutationShort<D>;
 }
 

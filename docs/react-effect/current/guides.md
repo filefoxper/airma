@@ -816,6 +816,59 @@ const [
 
 Don't filter strategy chain or switch strategy with another one, that may cause problem, for every strategy stores a localCache in a fixed local array.
 
+### identify
+
+`StrategyType` has a new optional field, **identify**. A strategy instance returned by a built-in factory sets `identify` to that factory, so the kind of strategy can be recognized without looking at the arguments it was called with:
+
+```ts
+const strategy = Strategy.debounce(1000);
+
+strategy.identify === Strategy.debounce; // true
+```
+
+`Strategy.response.success` and `Strategy.response.failure` each point at their own factory. A custom strategy can set `identify` on the function it returns when it needs the same recognition.
+
+In tests, when an effect strategy is not what the test cares about, match `identify` and set that strategy to `null`. An effect strategy changes when or how the session runs. Debounce is a typical one: it delays execution. A test that only checks failure handling does not need to wait for that delay.
+
+The global `strategy` function receives the strategy chain the session is using. Replace the matched item with `null`, and that strategy is skipped. The others stay in their original positions.
+
+```ts
+import {ConfigProvider, Strategy} from '@airma/react-effect';
+import type {GlobalConfig} from '@airma/react-effect';
+
+const errorProcess = (e: unknown) => {
+    message.error(String(e));
+};
+
+const globalConfig: GlobalConfig = {
+    strategy(list) {
+        return [Strategy.failure(errorProcess), ...list].map((sc) => {
+            if (sc?.identify === Strategy.debounce) {
+                return null;
+            }
+            return sc;
+        });
+    }
+};
+
+const Child = () => {
+    // Application code still uses debounce.
+    // Under the global config above, debounce is replaced with null,
+    // so the request runs immediately and the failure strategy still runs.
+    useQuery(() => Promise.reject('error'), {
+        variables: [],
+        strategy: Strategy.debounce(1000)
+    });
+    return ......;
+};
+
+<ConfigProvider value={globalConfig}>
+    <Child />
+</ConfigProvider>
+```
+
+Use `map` and replace the strategy with `null`. The length and positions of the chain stay the same. Do not remove those strategies from the array.
+
 How to write a strategy?
 
 ```ts

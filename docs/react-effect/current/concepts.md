@@ -354,6 +354,8 @@ function stratey(
 ): Promise<SessionState>;
 ```
 
+A strategy function may carry an optional **identify** field. Built-in strategies set it to the factory that created the instance, so the kind of strategy can be recognized later. In tests, an effect strategy that the test does not care about can be set to `null` by matching `identify`. See [identify](guides?id=identify).
+
 The strategy function can accept a **runtime** parameter, it contains fields:
 
 * **getSessionState** - A callback to get current session state.

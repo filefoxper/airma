@@ -1,3 +1,4 @@
+import type { FailureProcess, FailureProcessUnit } from './type';
 import type {
   SessionState,
   SessionTask,
@@ -14,7 +15,7 @@ function debounce(
 ): StrategyType {
   const time = typeof op === 'number' ? op : op.duration;
   const lead = typeof op === 'number' ? false : !!op.lead;
-  return function db(value: {
+  const db: StrategyType = function db(value: {
     getSessionState: () => SessionState;
     getSessionToken: () => SessionToken;
     abandon: (d?: SessionState) => SessionState;
@@ -117,27 +118,38 @@ function debounce(
     }
     return lead ? leading() : normal();
   };
+  db.identify = debounce;
+  return db;
 }
 
-function once(): StrategyType {
-  return function oc(runtime: {
+function once(opts?: { by?: any }): StrategyType {
+  const oc: StrategyType = function oc(runtime: {
     getSessionState: () => SessionState;
     abandon: (data?: SessionState) => SessionState;
     runner: () => Promise<SessionState>;
-    localCache: { current?: Promise<SessionState> };
+    localCache: {
+      current?: { result: Promise<SessionState>; by?: any };
+    };
   }) {
+    const { by } = opts ?? {};
     const { runner, localCache: store, abandon } = runtime;
-    if (store.current) {
-      return store.current.then(d => abandon(d));
+    if (store.current && store.current.by !== by) {
+      store.current = undefined;
     }
-    store.current = runner().then(d => {
+    if (store.current) {
+      return store.current.result.then(d => abandon(d));
+    }
+    const result = runner().then(d => {
       if (d.isError) {
         store.current = undefined;
       }
       return d;
     });
-    return store.current;
+    store.current = { result, by };
+    return result;
   };
+  oc.identify = once;
+  return oc;
 }
 
 const stringifyComparator = function comparator(s: any, t: any) {
@@ -153,7 +165,7 @@ const stringifyComparator = function comparator(s: any, t: any) {
 function memo<T>(
   equalFn: (source: T | undefined, target: T) => boolean = stringifyComparator
 ): StrategyType {
-  return function mo(value) {
+  const mo: StrategyType = function mo(value) {
     const { runner, getSessionState: current } = value;
     return runner().then(d => {
       const state = current();
@@ -167,6 +179,8 @@ function memo<T>(
       return d;
     });
   };
+  mo.identify = memo;
+  return mo;
 }
 
 function throttle(op?: { duration: number } | number): StrategyType {
@@ -185,7 +199,7 @@ function throttle(op?: { duration: number } | number): StrategyType {
     return !equality;
   }
 
-  return function th(value) {
+  const th: StrategyType = function th(value) {
     const {
       getSessionState: current,
       runner,
@@ -216,6 +230,8 @@ function throttle(op?: { duration: number } | number): StrategyType {
     }, duration);
     return runner();
   };
+  th.identify = throttle;
+  return th;
 }
 
 function reduce<T>(
@@ -225,7 +241,9 @@ function reduce<T>(
     states: [SessionState<T>, SessionState<T>]
   ) => T | undefined
 ): StrategyType {
-  return function reduceStrategy(requires): Promise<SessionState> {
+  const reduceStrategy: StrategyType = function reduceStrategy(
+    requires
+  ): Promise<SessionState> {
     const { runner, getSessionState: current } = requires;
     return runner().then(d => {
       if (d.isError || d.abandon) {
@@ -236,40 +254,9 @@ function reduce<T>(
       return { ...d, data: newData } as SessionState;
     });
   };
+  reduceStrategy.identify = reduce;
+  return reduceStrategy;
 }
-
-function error(
-  process: (e: unknown, sessionData: SessionState) => any,
-  option?: { withAbandoned?: boolean }
-): StrategyType {
-  const { withAbandoned } = option || {};
-  return function er(value) {
-    const { runner, executeContext: runtimeCache, localCache: store } = value;
-    const hasHigherErrorProcessor = runtimeCache.get(error);
-    runtimeCache.set(error, true);
-    store.current = process;
-    return runner().then(d => {
-      const currentProcess = store.current;
-      if (
-        d.isError &&
-        !hasHigherErrorProcessor &&
-        currentProcess &&
-        (!d.abandon || withAbandoned)
-      ) {
-        currentProcess(d.error, d);
-      }
-      return d;
-    });
-  };
-}
-
-type FailureProcess = (e: unknown, sessionData: SessionState) => any;
-
-type FailureProcessUnit = {
-  process: FailureProcess;
-  type: 'response.process' | 'process';
-  option?: { withAbandoned?: boolean };
-};
 
 function failure(
   process: (e: unknown, sessionData: SessionState) => any,
@@ -277,12 +264,7 @@ function failure(
 ): StrategyType {
   const unit: FailureProcessUnit = { process, option, type: 'process' };
   const next: StrategyType = function next(value) {
-    const {
-      runner,
-      executeContext: runtimeCache,
-      getSessionWork,
-      config
-    } = value;
+    const { runner, executeContext: runtimeCache, getSessionWork } = value;
     const failureProcessUnits = (runtimeCache.get(failure) ||
       []) as FailureProcessUnit[];
     const processUnits = [unit, ...failureProcessUnits];
@@ -329,6 +311,7 @@ function failure(
   };
   er.process = process;
   er.from = failure;
+  er.identify = failure;
   return er;
 }
 
@@ -337,7 +320,7 @@ function success<T>(
   option?: { withAbandoned?: boolean }
 ): StrategyType<T> {
   const { withAbandoned } = option || {};
-  return function sc(value: {
+  const sc: StrategyType<T> = function sc(value: {
     getSessionState: () => SessionState<T>;
     runner: () => Promise<SessionState<T>>;
     localCache: { current?: (data: T, sessionData: SessionState<T>) => any };
@@ -352,6 +335,8 @@ function success<T>(
       return d;
     });
   };
+  sc.identify = success;
+  return sc;
 }
 
 function validate(
@@ -360,7 +345,7 @@ function validate(
     isOnline: () => boolean
   ) => boolean | Promise<boolean>
 ): StrategyType {
-  return function validStrategy({
+  const validStrategy: StrategyType = function validStrategy({
     runner,
     abandon,
     getSessionState: current,
@@ -393,6 +378,8 @@ function validate(
     }
     return runner();
   };
+  validStrategy.identify = validate;
+  return validStrategy;
 }
 
 function response<T>(
@@ -412,6 +399,7 @@ function response<T>(
     },
     (s, p) => s.round !== 0 && s.round !== p.round
   ];
+  sc.identify = response;
   return sc;
 }
 
@@ -457,6 +445,7 @@ response.success = function responseSuccess<T>(
       return true;
     }
   ];
+  sc.identify = responseSuccess;
   return sc;
 };
 
@@ -546,6 +535,7 @@ const responseFailure = function responseFailure(
   ];
   sc.from = responseFailure;
   sc.process = process;
+  sc.identify = responseFailure;
   return sc;
 };
 
@@ -613,7 +603,7 @@ function cache(option?: {
     capacity: cp = 1,
     static: isStatic
   } = option || {};
-  return function cacheStrategy(requies) {
+  const cacheStrategy: StrategyType = function cacheStrategy(requies) {
     const { getSessionState, getSessionToken, runner, variables } = requies;
     const currentState = getSessionState();
     const { cache: cacheInState } = currentState;
@@ -655,6 +645,8 @@ function cache(option?: {
       return { ...next, cache: nextCache, maxCacheCapacity: capacity };
     });
   };
+  cacheStrategy.identify = cache;
+  return cacheStrategy;
 }
 
 function atomic(option?: {
@@ -666,7 +658,9 @@ function atomic(option?: {
   ) => SessionTask[] | SessionTask;
 }): StrategyType {
   const { throttle: t = true, stopWhenError = true, defineTask } = option ?? {};
-  return function atomicStrategy(requires): Promise<SessionState> {
+  const atomicStrategy: StrategyType = function atomicStrategy(
+    requires
+  ): Promise<SessionState> {
     const {
       runner,
       abandon,
@@ -732,6 +726,8 @@ function atomic(option?: {
     };
     return localCache.current.promise;
   };
+  atomicStrategy.identify = atomic;
+  return atomicStrategy;
 }
 
 export const Strategy = {

@@ -447,6 +447,8 @@ function stratey(
 ): Promise<SessionState>;
 ```
 
+策略函数上可以带有可选字段 **identify**。内置策略会把它设为创建该实例的工厂函数，用来识别策略种类。在测试环境中，如不关心效果型策略，可按 `identify` 将相关策略设置为 `null`。详见[引导](guides?id=identify)。
+
 策略函数可使用 **runtime** 参数对象来控制会话的执行过程，并通过返回一个 resolve 值类型为会话状态类型（SessionState）的 Promise 来更新会话状态值。
 
 执行控制对象 **runtime** 的字段如下：
